@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "seed": "node config/seedSuperAdmin.js"
+    "seed": "node config/seedSuperAdmin.js",
+    "seed:demo": "node config/seedDemoMenu.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

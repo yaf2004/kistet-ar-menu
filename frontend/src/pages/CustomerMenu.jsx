@@ -324,8 +324,11 @@ export default function CustomerMenu() {
       </div>
 
       {/* Footer */}
-      <div className="text-center py-8 text-xs border-t opacity-40" style={{ color: theme.text, borderColor: theme.text + "20" }}>
-        Powered by Digital Menu
+      <div className="text-center py-8 text-xs border-t opacity-60 space-y-1" style={{ color: theme.text, borderColor: theme.text + "20" }}>
+        <p>Powered by Kistet Creatives</p>
+        {items.some((item) => item.model_3d_url) && (
+          <p>3D food models by <a href="https://vinish.dev/free-3d-models/" target="_blank" rel="noreferrer" className="underline">vinish.dev</a> · CC BY 4.0</p>
+        )}
       </div>
 
       {/* Item Detail Modal */}

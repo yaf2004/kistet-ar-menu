@@ -21,7 +21,6 @@ function canAccessRestaurant(user, restaurantId) {
   return user.role === 'super_admin' || String(user.restaurant) === String(restaurantId);
 }
 
-// Upload a file from the request to Cloudinary, returns the secure URL
 async function handleFileUpload(file) {
   if (!file) return null;
   const ext = file.originalname.split('.').pop().toLowerCase();
@@ -34,19 +33,13 @@ async function handleFileUpload(file) {
   return result.secure_url;
 }
 
-// ── ADMIN: standalone file upload (for restaurant logo/cover or 3D models) ──
+// ADMIN: standalone file upload
 router.post('/upload-only', protect,
   upload.fields([{ name: 'image', maxCount: 1 }, { name: 'model3d', maxCount: 1 }]),
   async (req, res) => {
     try {
-      if (req.files?.image) {
-        const url = await handleFileUpload(req.files.image[0]);
-        return res.json({ url });
-      }
-      if (req.files?.model3d) {
-        const url = await handleFileUpload(req.files.model3d[0]);
-        return res.json({ url });
-      }
+      if (req.files?.image) return res.json({ url: await handleFileUpload(req.files.image[0]) });
+      if (req.files?.model3d) return res.json({ url: await handleFileUpload(req.files.model3d[0]) });
       return res.status(400).json({ error: 'No file uploaded' });
     } catch (err) {
       console.error('Upload error:', err);
@@ -55,15 +48,20 @@ router.post('/upload-only', protect,
   }
 );
 
-// ── PUBLIC: items for the customer-facing menu ──
+// PUBLIC: items for the customer-facing menu.
+// The customer UI uses id and category_id as strings; normalize Mongo documents here.
 router.get('/public/:restaurantId', async (req, res) => {
   try {
     const items = await MenuItem.find({ restaurant: req.params.restaurantId, is_available: true }).sort('sort_order');
-    res.json(items);
+    res.json(items.map((item) => ({
+      ...item.toObject(),
+      id: String(item._id),
+      category_id: String(item.category_id)
+    })));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// ── ADMIN: list items for a restaurant ──
+// ADMIN: list items for a restaurant
 router.get('/:restaurantId', protect, async (req, res) => {
   try {
     if (!canAccessRestaurant(req.user, req.params.restaurantId)) {
@@ -74,7 +72,7 @@ router.get('/:restaurantId', protect, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// ── ADMIN: create item ──
+// ADMIN: create item
 router.post('/', protect,
   upload.fields([{ name: 'image', maxCount: 1 }, { name: 'model3d', maxCount: 1 }]),
   async (req, res) => {
@@ -83,7 +81,7 @@ router.post('/', protect,
       if (!canAccessRestaurant(req.user, data.restaurant)) {
         return res.status(403).json({ error: 'Not your restaurant' });
       }
-      if (req.files?.image)   data.image_url    = await handleFileUpload(req.files.image[0]);
+      if (req.files?.image) data.image_url = await handleFileUpload(req.files.image[0]);
       if (req.files?.model3d) data.model_3d_url = await handleFileUpload(req.files.model3d[0]);
       if (typeof data.tags === 'string') data.tags = data.tags.split(',').map(t => t.trim()).filter(Boolean);
       if (typeof data.allergens === 'string') data.allergens = data.allergens.split(',').map(a => a.trim()).filter(Boolean);
@@ -96,8 +94,9 @@ router.post('/', protect,
   }
 );
 
-// ── ADMIN: update item ──
-router.put('/:id', protect,
+// ADMIN: update item
+router.put('/:id',
+  protect,
   upload.fields([{ name: 'image', maxCount: 1 }, { name: 'model3d', maxCount: 1 }]),
   async (req, res) => {
     try {
@@ -107,7 +106,7 @@ router.put('/:id', protect,
         return res.status(403).json({ error: 'Not your item' });
       }
       const data = { ...req.body };
-      if (req.files?.image)   data.image_url    = await handleFileUpload(req.files.image[0]);
+      if (req.files?.image) data.image_url = await handleFileUpload(req.files.image[0]);
       if (req.files?.model3d) data.model_3d_url = await handleFileUpload(req.files.model3d[0]);
       if (typeof data.tags === 'string') data.tags = data.tags.split(',').map(t => t.trim()).filter(Boolean);
       if (typeof data.allergens === 'string') data.allergens = data.allergens.split(',').map(a => a.trim()).filter(Boolean);
@@ -121,7 +120,7 @@ router.put('/:id', protect,
   }
 );
 
-// ── ADMIN: delete item ──
+// ADMIN: delete item
 router.delete('/:id', protect, async (req, res) => {
   try {
     const item = await MenuItem.findById(req.params.id);
