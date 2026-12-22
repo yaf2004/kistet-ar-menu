@@ -6,7 +6,10 @@ const { protect, scopeToOwnRestaurant } = require('../middleware/auth');
 router.get('/public/:restaurantId', async (req, res) => {
   try {
     const cats = await MenuCategory.find({ restaurant: req.params.restaurantId, is_active: true }).sort('sort_order');
-    res.json(cats);
+    res.json(cats.map((category) => ({
+      ...category.toObject(),
+      id: String(category._id)
+    })));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
